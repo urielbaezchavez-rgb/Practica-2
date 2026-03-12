@@ -1,0 +1,91 @@
+import multiprocessing
+import time
+import random
+
+
+
+
+def Productor(Memoria: multiprocessing.Array, Semaforo: multiprocessing.Semaphore, Total: int) -> None:
+    """Escribe valores en memoria compartida protegida por semáforo.
+
+
+     """
+    for I in range(Total):
+        Valor = random.randint(1, 100)
+        Semaforo.acquire()          # wait(S) — entra a sección crítica
+        Memoria[I] = Valor
+        print(f"  Productor escribió: {Valor} en posición {I}")
+        time.sleep(0.1)
+        Semaforo.release()          # signal(S) — sale de sección crítica
+
+
+        time.sleep(0.05)
+
+
+def Consumidor(Memoria: multiprocessing.Array, Semaforo: multiprocessing.Semaphore, Total: int) -> None:
+    """Lee valores de memoria compartida protegida por semáforo.
+    """
+    for I in range(Total):
+        time.sleep(0.15)            # simula que el consumidor es más lento
+        Semaforo.acquire()          # wait(S) — entra a sección crítica
+        Valor = Memoria[I]
+        print(f"  Consumidor leyó:   {Valor} de posición {I}")
+        Semaforo.release()          # signal(S) — sale de sección crítica
+
+
+def EjecutarSinSemaforo(Memoria: multiprocessing.Array, Total: int) -> None:
+    """Demuestra condición de carrera sin semáforo.
+
+
+    Args:
+        Memoria: Array compartido entre procesos.
+        Total: Cantidad de operaciones.
+    """
+    for I in range(Total):
+        Memoria[0] += 1             # lectura + escritura NO atómica
+
+
+if __name__ == "__main__":
+
+
+    Total    = 5
+    Memoria  = multiprocessing.Array("i", [0] * Total)
+    Semaforo = multiprocessing.Semaphore(1)
+
+
+    print("=" * 50)
+    print("PARTE 1 — Con semáforo (acceso ordenado)")
+    print("=" * 50)
+
+
+    ProcProductor  = multiprocessing.Process(target=Productor,  args=(Memoria, Semaforo, Total))
+    ProcConsumidor = multiprocessing.Process(target=Consumidor, args=(Memoria, Semaforo, Total))
+
+
+    ProcProductor.start()
+    ProcConsumidor.start()
+    ProcProductor.join()
+    ProcConsumidor.join()
+
+
+    print("\n" + "=" * 50)
+    print("PARTE 2 — Sin semáforo (condición de carrera)")
+    print("=" * 50)
+
+
+    MemoriaCompartida = multiprocessing.Array("i", [0])
+    Procesos = [
+        multiprocessing.Process(target=EjecutarSinSemaforo, args=(MemoriaCompartida, 1000))
+        for _ in range(4)
+    ]
+
+
+    for P in Procesos:
+        P.start()
+    for P in Procesos:
+        P.join()
+
+
+    print(f"\n  Resultado esperado : 4000")
+    print(f"  Resultado real     : {MemoriaCompartida[0]}")
+    print(f"  ¿Hubo carrera?     : {'Sí' if MemoriaCompartida[0] != 4000 else 'No (fue suerte)'}")
