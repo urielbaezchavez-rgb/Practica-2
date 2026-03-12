@@ -1,0 +1,79 @@
+from collections import deque
+
+
+
+
+def RoundRobin(Procesos: list[dict], Quantum: int) -> None:
+    """Simula Round Robin e imprime Gantt y tiempo de espera por proceso.
+
+
+    Args:
+        Procesos: Lista de dicts con keys: nombre, burst.
+        Quantum: Tiempo máximo de CPU por turno (ms).
+    """
+    Cola   = deque({"nombre": P["nombre"], "restante": P["burst"]} for P in Procesos)
+    Tiempo = 0
+    Espera = {P["nombre"]: 0 for P in Procesos}
+    Gantt  = []
+
+
+    print(f"Quantum = {Quantum} ms")
+    print("-" * 40)
+
+
+    while Cola:
+        Actual = Cola.popleft()
+        Turno  = min(Quantum, Actual["restante"])
+
+
+        Gantt.append(f"[{Actual['nombre']}:{Turno}]")
+        print(f"  t={Tiempo:3d}ms — {Actual['nombre']} corre {Turno}ms "
+              f"(restante: {Actual['restante']} → {Actual['restante'] - Turno})")
+
+
+        # acumular espera para los procesos que están esperando en cola
+        for Esperando in Cola:
+            Espera[Esperando["nombre"]] += Turno
+
+
+        Tiempo                += Turno
+        Actual["restante"]    -= Turno
+
+
+        if Actual["restante"] > 0:
+            Cola.append(Actual)
+            # el proceso que acaba de correr también acumulará espera
+        else:
+            print(f"  t={Tiempo:3d}ms — {Actual['nombre']} TERMINÓ")
+
+
+    print("\n" + "=" * 40)
+    print(f"{'Proceso':<10} {'Espera':>8}")
+    print("-" * 40)
+    for Nombre, TiempoEspera in Espera.items():
+        print(f"  {Nombre:<8} {TiempoEspera:>8} ms")
+    print("-" * 40)
+    print(f"  {'Promedio':<8} {sum(Espera.values()) / len(Espera):>8.1f} ms")
+    print(f"\nGantt: {''.join(Gantt)}")
+
+
+
+
+if __name__ == "__main__":
+
+
+    Procesos = [
+        {"nombre": "P1", "burst": 8},
+        {"nombre": "P2", "burst": 4},
+        {"nombre": "P3", "burst": 2},
+    ]
+
+
+    print("ESCENARIO 1 — Quantum pequeño (q=2)")
+    print("=" * 40)
+    RoundRobin([{"nombre": P["nombre"], "burst": P["burst"]} for P in Procesos], Quantum=2)
+
+
+    print("\nESCENARIO 2 — Quantum grande (q=10, degenera en FCFS)")
+    print("=" * 40)
+    RoundRobin([{"nombre": P["nombre"], "burst": P["burst"]} for P in Procesos], Quantum=10)
